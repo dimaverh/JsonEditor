@@ -80,6 +80,172 @@ body {
   padding-inline: 8px;
   font-size: 12px;
 }
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.tools button {
+  width: 100%;
+  padding: 7px 10px;
+  border: 1px solid #3c4657;
+  border-radius: 6px;
+  background: #1f2733;
+  color: #e6edf3;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.tools button:hover {
+  background: #2a3444;
+  border-color: #4c5a6e;
+}
+.collapsible {
+  border: 1px solid var(--border-color, #333);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.collapsible-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background: transparent;
+  border: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.collapsible-header:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.collapsible-title {
+  font-weight: 600;
+}
+
+.collapsible-arrow {
+  transition: transform 0.15s ease;
+}
+
+.collapsible.open .collapsible-arrow {
+  transform: rotate(90deg);
+}
+
+.collapsible-content {
+  padding: 0 12px 12px;
+}
+
+.collapsible-content.hidden {
+  display: none;
+}
+
+.tool-section {
+  margin-top: 10px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.tool-section:first-child {
+  margin-top: 0;
+}
+
+.collapsible-content .tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+}
+
+.modal.hidden {
+  display: none;
+}
+
+.modal-window {
+  width: min(900px, 94vw);
+  max-height: 90vh;
+  overflow: auto;
+  background: #252525;
+  color: #eee;
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.regex-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.regex-row input[type="text"] {
+  flex: 1;
+  min-width: 200px;
+  font-family: monospace;
+  padding: 6px 8px;
+}
+
+#regex-text {
+  min-height: 140px;
+  font-family: monospace;
+  padding: 8px;
+  resize: vertical;
+}
+
+.regex-output {
+  font-family: monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: #1c1c1c;
+  border-radius: 6px;
+  padding: 8px;
+  margin: 0;
+  max-height: 200px;
+  overflow: auto;
+}
+
+.regex-output:empty {
+  display: none;
+}
+
+.regex-output mark {
+  background: #b58900;
+  color: #000;
+  border-radius: 2px;
+}
+
+.regex-status.error {
+  color: #ff6b6b;
+}
+
+.regex-status.ok {
+  color: #7fd17f;
+}
 
 .diff-status { margin-top: 10px; font-size: 13px; opacity: .85; }
 
