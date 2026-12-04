@@ -1,19 +1,4 @@
 # Makefile для JSON Editor
-# Использование:
-#   make help
-#   make dev
-#   make build-mac
-#   make build-mac-intel
-#   make build-mac-universal
-#   make patch
-#   make minor
-#   make major
-#   make release VERSION=v1.0.0
-#   make release-local VERSION=v1.0.0
-#   make release-all
-#   make release-patch
-#   make release-minor
-#   make release-major
 
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
@@ -24,9 +9,10 @@ DMG_DIR := $(BUNDLE_DIR)/dmg
 MACOS_DIR := $(BUNDLE_DIR)/macos
 
 .PHONY: help install dev build build-mac build-mac-intel build-mac-universal \
-        version tag push-tag release release-local clean clean-all \
-        patch minor major current-version \
-        release-all release-patch release-minor release-major
+	bump-version patch minor major current-version \
+	release-patch release-minor release-major \
+	version tag push-tag release release-local release-all \
+	clean clean-all
 
 help:
 	@echo "JSON Editor — команды Makefile"
@@ -45,9 +31,9 @@ help:
 	@echo "  make release-minor                 1.0.1 -> 1.1.0 и релиз всех платформ"
 	@echo "  make release-major                 1.1.0 -> 2.0.0 и релиз всех платформ"
 	@echo "  make release-all                   Создать релиз для текущей версии"
-	@echo "  make version VERSION=v1.0.0        Создать и отправить git-тег версии"
-	@echo "  make release VERSION=v1.0.0        Собрать macOS и создать GitHub Release с DMG"
-	@echo "  make release-local VERSION=v1.0.0  Создать GitHub Release из уже собранного DMG"
+	@echo "  make version VERSION=v1.0.2        Создать и отправить git-тег версии"
+	@echo "  make release VERSION=v1.0.2        Собрать macOS и создать GitHub Release с DMG"
+	@echo "  make release-local VERSION=v1.0.2  Создать GitHub Release из уже собранного DMG"
 	@echo "  make clean                         Удалить результаты сборки"
 	@echo "  make clean-all                     Удалить node_modules и результаты сборки"
 	@echo ""
@@ -75,45 +61,71 @@ build-mac-universal:
 current-version:
 	@node -p "require('./package.json').version"
 
-patch:
-	@current=$$(node -p "require('./package.json').version"); \
-	next=$$(node -e "const v=require('./package.json').version.split('.');v[2]=String(Number(v[2])+1);console.log(v.join('.'))"); \
-	echo "Обновляю версию: $$current -> $$next"; \
-	npm version patch --no-git-tag-version; \
-	git add package.json package-lock.json; \
-	git commit -m "chore: release $$next"; \
-	git tag "v$$next"; \
-	git push origin HEAD; \
-	git push origin "v$$next"; \
-	echo "Готово: создан тег v$$next"
+# Обновляет версию в package.json и src-tauri/tauri.conf.json
+bump-version:
+	@if [ -z "$(BUMP)" ]; then \
+		echo "Ошибка: укажите BUMP=patch, minor или major."; \
+		exit 1; \
+	fi
+	@node -e "const fs=require('fs');const bump=process.env.BUMP;if(!['patch','minor','major'].includes(bump)){throw new Error('BUMP должен быть patch, minor или major')};const packagePath='package.json';const tauriPath='src-tauri/tauri.conf.json';const pkg=JSON.parse(fs.readFileSync(packagePath,'utf8'));const version=pkg.version;const parts=version.split('.').map(Number);if(parts.length!==3||parts.some(Number.isNaN)){throw new Error('Некорректная версия: '+version)};if(bump==='patch'){parts[2]+=1}if(bump==='minor'){parts[1]+=1;parts[2]=0}if(bump==='major'){parts[0]+=1;parts[1]=0;parts[2]=0}const nextVersion=parts.join('.');pkg.version=nextVersion;fs.writeFileSync(packagePath,JSON.stringify(pkg,null,2)+'\n');const tauri=JSON.parse(fs.readFileSync(tauriPath,'utf8'));tauri.version=nextVersion;fs.writeFileSync(tauriPath,JSON.stringify(tauri,null,2)+'\n');console.log('Версия обновлена: '+version+' -> '+nextVersion)"
 
-minor:
-	@current=$$(node -p "require('./package.json').version"); \
-	next=$$(node -e "const v=require('./package.json').version.split('.');v[1]=String(Number(v[1])+1);v[2]='0';console.log(v.join('.'))"); \
-	echo "Обновляю версию: $$current -> $$next"; \
-	npm version minor --no-git-tag-version; \
-	git add package.json package-lock.json; \
-	git commit -m "chore: release $$next"; \
-	git tag "v$$next"; \
+# 1.0.0 -> 1.0.1
+patch: BUMP = patch
+patch: bump-version
+	@version=$$(node -p "require('./package.json').version"); \
+	git add package.json package-lock.json src-tauri/tauri.conf.json; \
+	git commit -m "chore: release v$$version"; \
+	git tag "v$$version"; \
 	git push origin HEAD; \
-	git push origin "v$$next"; \
-	echo "Готово: создан тег v$$next"
+	git push origin "v$$version"; \
+	echo "Тег v$$version создан и отправлен."; \
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
+	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
+	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
 
-major:
-	@current=$$(node -p "require('./package.json').version"); \
-	next=$$(node -e "const v=require('./package.json').version.split('.');v[0]=String(Number(v[0])+1);v[1]='0';v[2]='0';console.log(v.join('.'))"); \
-	echo "Обновляю версию: $$current -> $$next"; \
-	npm version major --no-git-tag-version; \
-	git add package.json package-lock.json; \
-	git commit -m "chore: release $$next"; \
-	git tag "v$$next"; \
+# 1.0.1 -> 1.1.0
+minor: BUMP = minor
+minor: bump-version
+	@version=$$(node -p "require('./package.json').version"); \
+	git add package.json package-lock.json src-tauri/tauri.conf.json; \
+	git commit -m "chore: release v$$version"; \
+	git tag "v$$version"; \
 	git push origin HEAD; \
-	git push origin "v$$next"; \
-	echo "Готово: создан тег v$$next"
+	git push origin "v$$version"; \
+	echo "Тег v$$version создан и отправлен."; \
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
+	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
+	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+
+# 1.1.0 -> 2.0.0
+major: BUMP = major
+major: bump-version
+	@version=$$(node -p "require('./package.json').version"); \
+	git add package.json package-lock.json src-tauri/tauri.conf.json; \
+	git commit -m "chore: release v$$version"; \
+	git tag "v$$version"; \
+	git push origin HEAD; \
+	git push origin "v$$version"; \
+	echo "Тег v$$version создан и отправлен."; \
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
+	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
+	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+
+# 1.0.0 -> 1.0.1, тег и релиз всех платформ
+release-patch:
+	@$(MAKE) patch
+
+# 1.0.1 -> 1.1.0, тег и релиз всех платформ
+release-minor:
+	@$(MAKE) minor
+
+# 1.1.0 -> 2.0.0, тег и релиз всех платформ
+release-major:
+	@$(MAKE) major
 
 version:
 	@if [ -z "$(VERSION)" ]; then \
-		echo "Ошибка: укажите версию. Пример: make version VERSION=v1.0.0"; \
+		echo "Ошибка: укажите версию. Пример: make version VERSION=v1.0.2"; \
 		exit 1; \
 	fi
 	@git tag "$(VERSION)"
@@ -128,7 +140,7 @@ push-tag:
 
 release:
 	@if [ -z "$(VERSION)" ]; then \
-		echo "Ошибка: укажите версию. Пример: make release VERSION=v1.0.0"; \
+		echo "Ошибка: укажите версию. Пример: make release VERSION=v1.0.2"; \
 		exit 1; \
 	fi
 	@$(MAKE) build-mac
@@ -136,7 +148,7 @@ release:
 
 release-local:
 	@if [ -z "$(VERSION)" ]; then \
-		echo "Ошибка: укажите версию. Пример: make release-local VERSION=v1.0.0"; \
+		echo "Ошибка: укажите версию. Пример: make release-local VERSION=v1.0.2"; \
 		exit 1; \
 	fi
 	@if ! command -v gh >/dev/null 2>&1; then \
@@ -161,12 +173,13 @@ release-local:
 		--title "$(APP_NAME) $(VERSION)" \
 		--notes "Сборка $(APP_NAME) $(VERSION) для macOS."
 
+# Создаёт релиз для текущей версии без её изменения.
 release-all:
 	@current=$$(node -p "require('./package.json').version"); \
 	tag="v$$current"; \
 	if git rev-parse "$$tag" >/dev/null 2>&1; then \
 		echo "Ошибка: тег $$tag уже существует."; \
-		echo "Используйте make patch, make minor или make major."; \
+		echo "Используйте make release-patch, make release-minor или make release-major."; \
 		exit 1; \
 	fi; \
 	echo "Создаю и отправляю тег $$tag"; \
@@ -176,3 +189,9 @@ release-all:
 	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
 	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
 	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+
+clean:
+	rm -rf src-tauri/target
+
+clean-all:
+	rm -rf node_modules src-tauri/target
