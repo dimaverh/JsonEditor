@@ -24,12 +24,12 @@ help:
 	@echo "  make build-mac-intel               Собрать macOS для Intel"
 	@echo "  make build-mac-universal           Собрать универсальную macOS-версию"
 	@echo "  make current-version               Показать текущую версию"
-	@echo "  make patch                         1.0.0 -> 1.0.1, коммит, тег и push"
-	@echo "  make minor                         1.0.1 -> 1.1.0, коммит, тег и push"
-	@echo "  make major                         1.1.0 -> 2.0.0, коммит, тег и push"
-	@echo "  make release-patch                 1.0.0 -> 1.0.1 и релиз всех платформ"
-	@echo "  make release-minor                 1.0.1 -> 1.1.0 и релиз всех платформ"
-	@echo "  make release-major                 1.1.0 -> 2.0.0 и релиз всех платформ"
+	@echo "  make patch MESSAGE=\"...\"           1.0.1 -> 1.0.2, один коммит, тег и push"
+	@echo "  make minor MESSAGE=\"...\"           1.0.2 -> 1.1.0, один коммит, тег и push"
+	@echo "  make major MESSAGE=\"...\"           1.1.0 -> 2.0.0, один коммит, тег и push"
+	@echo "  make release-patch MESSAGE=\"...\"   patch-релиз всех платформ"
+	@echo "  make release-minor MESSAGE=\"...\"   minor-релиз всех платформ"
+	@echo "  make release-major MESSAGE=\"...\"   major-релиз всех платформ"
 	@echo "  make release-all                   Создать релиз для текущей версии"
 	@echo "  make version VERSION=v1.0.2        Создать и отправить git-тег версии"
 	@echo "  make release VERSION=v1.0.2        Собрать macOS и создать GitHub Release с DMG"
@@ -62,6 +62,8 @@ current-version:
 	@node -p "require('./package.json').version"
 
 # Обновляет версию в package.json и src-tauri/tauri.conf.json
+# Использование:
+#   make bump-version BUMP=patch
 bump-version:
 	@if [ -z "$(BUMP)" ]; then \
 		echo "Ошибка: укажите BUMP=patch, minor или major."; \
@@ -70,56 +72,80 @@ bump-version:
 	@node -e "const fs=require('fs');const bump=process.env.BUMP;if(!['patch','minor','major'].includes(bump)){throw new Error('BUMP должен быть patch, minor или major')};const packagePath='package.json';const tauriPath='src-tauri/tauri.conf.json';const pkg=JSON.parse(fs.readFileSync(packagePath,'utf8'));const version=pkg.version;const parts=version.split('.').map(Number);if(parts.length!==3||parts.some(Number.isNaN)){throw new Error('Некорректная версия: '+version)};if(bump==='patch'){parts[2]+=1}if(bump==='minor'){parts[1]+=1;parts[2]=0}if(bump==='major'){parts[0]+=1;parts[1]=0;parts[2]=0}const nextVersion=parts.join('.');pkg.version=nextVersion;fs.writeFileSync(packagePath,JSON.stringify(pkg,null,2)+'\n');const tauri=JSON.parse(fs.readFileSync(tauriPath,'utf8'));tauri.version=nextVersion;fs.writeFileSync(tauriPath,JSON.stringify(tauri,null,2)+'\n');console.log('Версия обновлена: '+version+' -> '+nextVersion)"
 
 # 1.0.0 -> 1.0.1
-patch: BUMP = patch
-patch: bump-version
+# Пример: make patch MESSAGE="feat: добавил новую функцию"
+patch:
+	@$(MAKE) bump-version BUMP=patch
 	@version=$$(node -p "require('./package.json').version"); \
-	git add package.json package-lock.json src-tauri/tauri.conf.json; \
-	git commit -m "chore: release v$$version"; \
+	message="$(MESSAGE)"; \
+	if [ -z "$$message" ]; then \
+		message="release v$$version"; \
+	fi; \
+	git add .; \
+	if git diff --cached --quiet; then \
+		echo "Нет изменений для коммита."; \
+		exit 1; \
+	fi; \
+	git commit -m "$$message"; \
 	git tag "v$$version"; \
 	git push origin HEAD; \
 	git push origin "v$$version"; \
+	echo "Коммит создан: $$message"; \
 	echo "Тег v$$version создан и отправлен."; \
-	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
-	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
-	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."
 
 # 1.0.1 -> 1.1.0
-minor: BUMP = minor
-minor: bump-version
+# Пример: make minor MESSAGE="feat: добавил новую функцию"
+minor:
+	@$(MAKE) bump-version BUMP=minor
 	@version=$$(node -p "require('./package.json').version"); \
-	git add package.json package-lock.json src-tauri/tauri.conf.json; \
-	git commit -m "chore: release v$$version"; \
+	message="$(MESSAGE)"; \
+	if [ -z "$$message" ]; then \
+		message="release v$$version"; \
+	fi; \
+	git add .; \
+	if git diff --cached --quiet; then \
+		echo "Нет изменений для коммита."; \
+		exit 1; \
+	fi; \
+	git commit -m "$$message"; \
 	git tag "v$$version"; \
 	git push origin HEAD; \
 	git push origin "v$$version"; \
+	echo "Коммит создан: $$message"; \
 	echo "Тег v$$version создан и отправлен."; \
-	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
-	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
-	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."
 
 # 1.1.0 -> 2.0.0
-major: BUMP = major
-major: bump-version
+# Пример: make major MESSAGE="feat: новое поколение редактора"
+major:
+	@$(MAKE) bump-version BUMP=major
 	@version=$$(node -p "require('./package.json').version"); \
-	git add package.json package-lock.json src-tauri/tauri.conf.json; \
-	git commit -m "chore: release v$$version"; \
+	message="$(MESSAGE)"; \
+	if [ -z "$$message" ]; then \
+		message="release v$$version"; \
+	fi; \
+	git add .; \
+	if git diff --cached --quiet; then \
+		echo "Нет изменений для коммита."; \
+		exit 1; \
+	fi; \
+	git commit -m "$$message"; \
 	git tag "v$$version"; \
 	git push origin HEAD; \
 	git push origin "v$$version"; \
+	echo "Коммит создан: $$message"; \
 	echo "Тег v$$version создан и отправлен."; \
-	echo "GitHub Actions начал сборку для macOS, Windows и Linux."; \
-	echo "Следите за сборкой: https://github.com/dimaverh/JsonEditor/actions"; \
-	echo "Готовые файлы появятся: https://github.com/dimaverh/JsonEditor/releases"
+	echo "GitHub Actions начал сборку для macOS, Windows и Linux."
 
-# 1.0.0 -> 1.0.1, тег и релиз всех платформ
+# 1.0.0 -> 1.0.1, один финальный коммит, тег и релиз всех платформ
 release-patch:
 	@$(MAKE) patch
 
-# 1.0.1 -> 1.1.0, тег и релиз всех платформ
+# 1.0.1 -> 1.1.0, один финальный коммит, тег и релиз всех платформ
 release-minor:
 	@$(MAKE) minor
 
-# 1.1.0 -> 2.0.0, тег и релиз всех платформ
+# 1.1.0 -> 2.0.0, один финальный коммит, тег и релиз всех платформ
 release-major:
 	@$(MAKE) major
 
