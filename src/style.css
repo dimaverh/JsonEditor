@@ -67,6 +67,19 @@ body {
   cursor: pointer;
   user-select: none;
 }
+.top-actions {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.top-action-btn {
+  flex: 0 0 auto;
+  min-width: 0;
+  white-space: nowrap;
+  padding-inline: 8px;
+  font-size: 12px;
+}
 
 .diff-status { margin-top: 10px; font-size: 13px; opacity: .85; }
 

@@ -8,6 +8,7 @@
   <body>
     <main class="layout">
       <section class="panel">
+        <div id="left-actions" class="top-actions"></div>
         <div id="editor-left" class="editor jse-theme-dark"></div>
       </section>
 
@@ -30,12 +31,15 @@
 
         <div class="group">
           <div class="group-title">Различия</div>
-          <label class="compare"><input type="checkbox" id="compare" /> Сравнить</label>
+          <label class="compare">
+            <input type="checkbox" id="compare" /> Сравнить
+          </label>
           <div id="diff-status" class="diff-status"></div>
         </div>
       </aside>
 
       <section class="panel">
+        <div id="right-actions" class="top-actions"></div>
         <div id="editor-right" class="editor jse-theme-dark"></div>
       </section>
     </main>

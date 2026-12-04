@@ -4,11 +4,14 @@ import { createJSONEditor, expandAll } from "vanilla-jsoneditor";
 import { computeDiff } from "./diff.js";
 import { openJson, saveJson, saveJsonAs } from "./files.js";
 import { translateMenu } from "./i18n.js";
+import { Store } from "@tauri-apps/plugin-store";
 
 const $ = (id) => document.getElementById(id);
 
 let compareEnabled = false;
 let diff = null;
+
+const editors = {};
 
 function contentToText(content) {
   if (content.text !== undefined) return content.text;
@@ -21,50 +24,44 @@ function contentToJson(content) {
 }
 
 function renderMenu(side) {
-  return (items) => [
-    {
-      type: "button",
-      text: "Открыть",
-      title: "Открыть файл",
-      onClick: async () => {
-        const file = await openJson(side);
-        if (!file) return;
-        editors[side].set({ text: file.content });
-        refreshDiff();
-      }
-    },
-    {
-      type: "button",
-      text: "Сохранить",
-      title: "Сохранить файл",
-      onClick: async () => {
-        await saveJson(side, contentToText(editors[side].get()));
-      }
-    },
-    {
-      type: "button",
-      text: "Сохранить как",
-      title: "Сохранить как новый файл",
-      onClick: async () => {
-        await saveJsonAs(side, contentToText(editors[side].get()));
-      }
-    },
-    { type: "separator" },
-    ...translateMenu(items)
-  ];
+  return (items) => translateMenu(items);
 }
 
 function renderContextMenu(items) {
   return translateMenu(items);
 }
 
-function createEditor(side, target, initialJson) {
+function createEditor(side, target, initialJson, store) {
   return createJSONEditor({
     target,
     props: {
-      content: { json: initialJson },
+      content:
+        typeof initialJson === "string"
+          ? { text: initialJson }
+          : { json: initialJson },
       mode: "tree",
-      onChange: () => refreshDiff(),
+      onChange: (updatedContent) => {
+        let savedContent;
+
+        if (updatedContent?.json !== undefined) {
+          savedContent = updatedContent.json;
+        } else if (updatedContent?.text !== undefined) {
+          try {
+            savedContent = JSON.parse(updatedContent.text);
+          } catch {
+            savedContent = updatedContent.text;
+          }
+        } else {
+          savedContent = null;
+        }
+
+        store.set(
+          side === "left" ? "leftJson" : "rightJson",
+          savedContent
+        );
+
+        refreshDiff();
+      },
       onRenderMenu: renderMenu(side),
       onRenderContextMenu: renderContextMenu,
       onClassName: () => undefined
@@ -72,17 +69,43 @@ function createEditor(side, target, initialJson) {
   });
 }
 
-const editors = {};
-editors.left = createEditor("left", $("editor-left"), {
-  name: "JSON A",
-  items: [1, 2, 3],
-  nested: { a: 1, b: 2 }
-});
-editors.right = createEditor("right", $("editor-right"), {
-  name: "JSON B",
-  items: [1, 2, 4],
-  nested: { a: 1, c: 3 }
-});
+
+async function initEditors() {
+  const store = await Store.load("editor-state.json", {
+    autoSave: 500
+  });
+
+  const savedLeft = await store.get("leftJson");
+  const savedRight = await store.get("rightJson");
+
+  const leftJson = savedLeft ?? {
+    name: "JSON A",
+    items: [1, 2, 3],
+    nested: { a: 1, b: 2 }
+  };
+
+  const rightJson = savedRight ?? {
+    name: "JSON B",
+    items: [1, 2, 4],
+    nested: { a: 1, c: 3 }
+  };
+
+  editors.left = createEditor(
+    "left",
+    $("editor-left"),
+    leftJson,
+    store
+  );
+
+  editors.right = createEditor(
+    "right",
+    $("editor-right"),
+    rightJson,
+    store
+  );
+
+  refreshDiff();
+}
 
 function refreshDiff() {
   if (!compareEnabled) return;
@@ -90,16 +113,23 @@ function refreshDiff() {
   try {
     const a = contentToJson(editors.left.get());
     const b = contentToJson(editors.right.get());
+
     diff = computeDiff(a, b);
 
     const { added, removed, changed } = diff.stats;
+
     $("diff-status").textContent =
       added + removed + changed === 0
         ? "Различий нет"
         : `+${added} / -${removed} / ~${changed}`;
 
-    editors.left.updateProps({ onClassName: (path) => diff.leftClass(path) });
-    editors.right.updateProps({ onClassName: (path) => diff.rightClass(path) });
+    editors.left.updateProps({
+      onClassName: (path) => diff.leftClass(path)
+    });
+
+    editors.right.updateProps({
+      onClassName: (path) => diff.rightClass(path)
+    });
   } catch (error) {
     $("diff-status").textContent = "Ошибка сравнения";
   }
@@ -107,9 +137,67 @@ function refreshDiff() {
 
 function clearDiff() {
   diff = null;
+
   $("diff-status").textContent = "";
-  editors.left.updateProps({ onClassName: () => undefined });
-  editors.right.updateProps({ onClassName: () => undefined });
+
+  editors.left.updateProps({
+    onClassName: () => undefined
+  });
+
+  editors.right.updateProps({
+    onClassName: () => undefined
+  });
+}
+
+function addTopBarButtons() {
+  const leftBar = $("left-actions");
+  const rightBar = $("right-actions");
+
+  if (!leftBar || !rightBar) return;
+
+  const makeButton = (text, title, onClick) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "top-action-btn";
+    button.textContent = text;
+    button.title = title;
+    button.addEventListener("click", onClick);
+    return button;
+  };
+
+  leftBar.append(
+    makeButton("Открыть", "Открыть файл", async () => {
+      const file = await openJson("left");
+
+      if (!file) return;
+
+      editors.left.set({ text: file.content });
+      refreshDiff();
+    }),
+    makeButton("Сохранить", "Сохранить файл", async () => {
+      await saveJson("left", contentToText(editors.left.get()));
+    }),
+    makeButton("Как…", "Сохранить как новый файл", async () => {
+      await saveJsonAs("left", contentToText(editors.left.get()));
+    })
+  );
+
+  rightBar.append(
+    makeButton("Открыть", "Открыть файл", async () => {
+      const file = await openJson("right");
+
+      if (!file) return;
+
+      editors.right.set({ text: file.content });
+      refreshDiff();
+    }),
+    makeButton("Сохранить", "Сохранить файл", async () => {
+      await saveJson("right", contentToText(editors.right.get()));
+    }),
+    makeButton("Как…", "Сохранить как новый файл", async () => {
+      await saveJsonAs("right", contentToText(editors.right.get()));
+    })
+  );
 }
 
 $("compare").addEventListener("change", (event) => {
@@ -122,7 +210,9 @@ $("compare").addEventListener("change", (event) => {
 
   editors.left.updateProps({ mode: "tree" });
   editors.right.updateProps({ mode: "tree" });
+
   refreshDiff();
+
   editors.left.expand([], expandAll);
   editors.right.expand([], expandAll);
 });
@@ -137,5 +227,13 @@ $("copy-to-left").addEventListener("click", () => {
   refreshDiff();
 });
 
-$("transform-left").addEventListener("click", () => editors.left.transform());
-$("transform-right").addEventListener("click", () => editors.right.transform());
+$("transform-left").addEventListener("click", () => {
+  editors.left.transform();
+});
+
+$("transform-right").addEventListener("click", () => {
+  editors.right.transform();
+});
+
+initEditors();
+addTopBarButtons();
