@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>JSON Editor</title>
+  </head>
+  <body>
+    <main class="layout">
+      <section class="panel">
+        <div id="editor-left" class="editor jse-theme-dark"></div>
+      </section>
+
+      <aside class="middle">
+        <div class="group">
+          <div class="group-title">Копировать</div>
+          <div class="pair">
+            <button id="copy-to-left" title="Скопировать справа налево">&lsaquo;</button>
+            <button id="copy-to-right" title="Скопировать слева направо">&rsaquo;</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-title">Преобразовать</div>
+          <div class="pair">
+            <button id="transform-left" title="Преобразовать левый JSON">&lsaquo;</button>
+            <button id="transform-right" title="Преобразовать правый JSON">&rsaquo;</button>
+          </div>
+        </div>
+
+        <div class="group">
+          <div class="group-title">Различия</div>
+          <label class="compare"><input type="checkbox" id="compare" /> Сравнить</label>
+          <div id="diff-status" class="diff-status"></div>
+        </div>
+      </aside>
+
+      <section class="panel">
+        <div id="editor-right" class="editor jse-theme-dark"></div>
+      </section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
